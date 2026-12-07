@@ -1,0 +1,19 @@
+businessName,category,city,state,rating,reviewCount,phone,email,website,address,source
+Blue Ridge HVAC Services,HVAC,Asheville,NC,4.8,412,(828) 555-0142,hello@blueridgehvac.example,https://blueridgehvac.example,214 Tunnel Rd,Sample dataset
+Blue Ridge HVAC,HVAC,Asheville,NC,4.7,398,828-555-0142,,www.blueridgehvac.example,214 Tunnel Road,Sample dataset
+Summit Plumbing Co,Plumbing,Boise,ID,4.6,286,(208) 555-0198,office@summitplumbing.example,https://summitplumbing.example,88 Fairview Ave,Sample dataset
+GreenShield Pest Control,Pest Control,Knoxville,TN,4.5,193,(865) 555-0117,team@greenshieldpest.example,,1204 Kingston Pike,Sample dataset
+Harbor Dental Studio,Dental Clinic,Charleston,SC,4.9,521,(843) 555-0160,care@harbordental.example,https://harbordental.example,57 Meeting St,Sample dataset
+Northline Roofing,Roofing,Grand Rapids,MI,4.4,167,(616) 555-0133,,https://northlineroofing.example,902 Alpine Ave NW,Sample dataset
+Prairie Auto Repair,Auto Repair,Des Moines,IA,4.7,244,(515) 555-0181,service@prairieauto.example,https://prairieauto.example,3310 Ingersoll Ave,Sample dataset
+Evergreen Landscape Design,Landscaping,Bend,OR,4.6,132,(541) 555-0129,hello@evergreenlandscape.example,https://evergreenlandscape.example,715 NW Wall St,Sample dataset
+LedgerWorks Accounting,Accounting,Tulsa,OK,4.3,86,(918) 555-0104,info@ledgerworks.example,https://ledgerworks.example,410 S Boston Ave,Sample dataset
+SpinCycle Laundromat,Laundromat,Reno,NV,4.1,64,,,,2290 S Virginia St,Sample dataset
+BrightNest Home Cleaning,Home Cleaning,Austin,TX,4.8,309,(512) 555-0176,book@brightnest.example,https://brightnest.example,1900 E 6th St,Sample dataset
+National Comfort Group Inc,HVAC,Phoenix,AZ,4.2,980,(602) 555-0100,contact@nationalcomfort.example,https://nationalcomfort.example,500 N Central Ave,Sample dataset
+Cedar Point Plumbing,Plumbing,Spokane,WA,4.9,74,(509) 555-0155,,,121 W Boone Ave,Sample dataset
+Riverbend Pest Solutions,Pest Control,Little Rock,AR,3.9,41,(501) 555-0122,bad-email,https://riverbendpest.example,,Sample dataset
+Mountain View Dental,Dental Clinic,Boise,ID,4.7,358,(208) 555-0149,hello@mountainviewdental.example,https://mountainviewdental.example,7700 W Ustick Rd,Sample dataset
+IronGate Roofing LLC,Roofing,Wichita,KS,4.5,118,(316) 555-0191,quotes@irongateroofing.example,https://irongateroofing.example,2540 W Pawnee St,Sample dataset
+Sunset Family Restaurant,Restaurant,Tucson,AZ,4.6,640,(520) 555-0111,hello@sunsetfamily.example,https://sunsetfamily.example,812 E Speedway Blvd,Sample dataset
+Oak & Stone Landscaping,Landscaping,Asheville,NC,4.4,57,(828) 555-0170,oakstone@example,https://oakstonelandscape.example,44 Merrimon Ave,Sample dataset
