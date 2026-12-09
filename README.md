@@ -4,6 +4,8 @@ ETA Lead Qualifier is a focused lead-qualification tool for acquisition entrepre
 
 The project was built for the Caprae Capital Full Stack Developer handbook challenge. Instead of cloning a broad lead-generation platform, it improves one high-value workflow: deciding which leads deserve outreach first.
 
+**Live demo:** https://eta-lead-qualifier.vercel.app
+
 ## Demo workflow
 
 1. Open the app and use the built-in sample dataset, or import `data/sample-leads.csv`.
@@ -112,7 +114,7 @@ The app is designed for Vercel serverless hosting:
 3. Use the default Next.js build command: `npm run build`.
 4. Add a PostgreSQL database later if persistence is enabled, then run Prisma migrations during deployment.
 
-No external deployment has been performed for this submission package yet.
+Live demo: https://eta-lead-qualifier.vercel.app (Vercel production deployment).
 
 ## Evaluation mapping
 
