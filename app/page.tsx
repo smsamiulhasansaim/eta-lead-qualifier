@@ -66,8 +66,20 @@ export default function Home() {
   async function handleImport(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
+    const MAX_CSV_BYTES = 5 * 1024 * 1024;
+    const MAX_CSV_ROWS = 10000;
+    if (file.size > MAX_CSV_BYTES) {
+      setImportMessage("That CSV is too large to qualify in the browser (limit 5 MB). Split it into smaller files and import them one at a time.");
+      event.target.value = "";
+      return;
+    }
     const text = await file.text();
     const parsed = parseLeadCsv(text);
+    if (parsed.length > MAX_CSV_ROWS) {
+      setImportMessage(`That CSV has ${parsed.length.toLocaleString()} data rows, over the 10,000-row limit. Split it into smaller files and import them one at a time.`);
+      event.target.value = "";
+      return;
+    }
     if (!parsed.length) {
       setImportMessage("No usable leads found. Check that the CSV has a businessName/name column and at least one data row.");
       return;
