@@ -158,13 +158,13 @@ export default function Home() {
           <input value={location} onChange={(event) => setLocation(event.target.value)} placeholder="e.g. Asheville or NC" className="mt-2 w-full rounded-2xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100" />
 
           <div className="mt-5">
-            <div className="flex justify-between text-sm font-semibold text-slate-700"><span>Minimum ETA score</span><span>{minScore}</span></div>
-            <input type="range" min="0" max="100" value={minScore} onChange={(event) => setMinScore(Number(event.target.value))} className="mt-2 w-full" />
+            <div className="flex justify-between text-sm font-semibold text-slate-700"><label htmlFor="min-score">Minimum ETA score</label><span aria-hidden="true">{minScore}</span></div>
+            <input id="min-score" type="range" min="0" max="100" value={minScore} aria-label="Minimum ETA score" aria-valuetext={`${minScore} out of 100`} onChange={(event) => setMinScore(Number(event.target.value))} className="mt-2 w-full" />
           </div>
 
           <div className="mt-5">
-            <div className="flex justify-between text-sm font-semibold text-slate-700"><span>Minimum rating</span><span>{minRating.toFixed(1)}</span></div>
-            <input type="range" min="0" max="5" step="0.1" value={minRating} onChange={(event) => setMinRating(Number(event.target.value))} className="mt-2 w-full" />
+            <div className="flex justify-between text-sm font-semibold text-slate-700"><label htmlFor="min-rating">Minimum rating</label><span aria-hidden="true">{minRating.toFixed(1)}</span></div>
+            <input id="min-rating" type="range" min="0" max="5" step="0.1" value={minRating} aria-label="Minimum rating" aria-valuetext={`${minRating.toFixed(1)} out of 5`} onChange={(event) => setMinRating(Number(event.target.value))} className="mt-2 w-full" />
           </div>
 
           <label className="mt-5 flex items-center gap-3 rounded-2xl bg-slate-50 p-3 text-sm font-medium text-slate-700">
