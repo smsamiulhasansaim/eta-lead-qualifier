@@ -6,6 +6,8 @@ The project was built for the Caprae Capital Full Stack Developer handbook chall
 
 **Live demo:** https://eta-lead-qualifier.vercel.app
 
+![ETA Lead Qualifier dashboard](public/screenshot.png)
+
 ## Demo workflow
 
 1. Open the app and use the built-in sample dataset, or import `data/sample-leads.csv`.
