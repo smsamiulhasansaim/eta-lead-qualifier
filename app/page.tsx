@@ -1,10 +1,10 @@
 "use client";
 
 import { ChangeEvent, useMemo, useRef, useState } from "react";
-import { leadsToCsv, parseLeadCsv, qualifyLeads, type QualifiedLead, type RawLead } from "@/lib/leads";
+import { leadsToCsv, leadsToJson, parseLeadCsv, qualifyLeads, summarizeLeads, type QualifiedLead, type RawLead } from "@/lib/leads";
 import { sampleLeads } from "@/lib/sampleLeads";
 
-type SortMode = "score" | "rating" | "reviews" | "name";
+type SortMode = "score" | "rating" | "reviews" | "name" | "quality";
 
 function scoreTone(score: number) {
   if (score >= 75) return "bg-emerald-100 text-emerald-800 ring-emerald-200";
@@ -28,6 +28,9 @@ export default function Home() {
   const [minRating, setMinRating] = useState(0);
   const [hasWebsite, setHasWebsite] = useState(false);
   const [hasContact, setHasContact] = useState(false);
+  const [tier, setTier] = useState("All");
+  const [hideDuplicates, setHideDuplicates] = useState(false);
+  const [search, setSearch] = useState("");
   const [sortMode, setSortMode] = useState<SortMode>("score");
   const [selected, setSelected] = useState<QualifiedLead | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -44,6 +47,9 @@ export default function Home() {
       if (lead.rating < minRating) return false;
       if (hasWebsite && !lead.website) return false;
       if (hasContact && !lead.phone && !lead.email) return false;
+      if (tier !== "All" && lead.tier !== tier) return false;
+      if (hideDuplicates && lead.duplicateOf) return false;
+      if (search.trim() && !`${lead.businessName} ${lead.category} ${lead.city} ${lead.state}`.toLowerCase().includes(search.trim().toLowerCase())) return false;
       return true;
     });
 
@@ -51,10 +57,12 @@ export default function Home() {
       if (sortMode === "rating") return b.rating - a.rating;
       if (sortMode === "reviews") return b.reviewCount - a.reviewCount;
       if (sortMode === "name") return a.businessName.localeCompare(b.businessName);
+      if (sortMode === "quality") return b.dataQualityScore - a.dataQualityScore;
       return b.score - a.score;
     });
-  }, [qualified, category, location, minScore, minRating, hasWebsite, hasContact, sortMode]);
+  }, [qualified, category, location, minScore, minRating, hasWebsite, hasContact, tier, hideDuplicates, search, sortMode]);
 
+  const summary = useMemo(() => summarizeLeads(qualified), [qualified]);
   const metrics = useMemo(() => {
     const total = qualified.length;
     const highConfidence = qualified.filter((lead) => lead.confidence === "High").length;
@@ -98,6 +106,16 @@ export default function Home() {
     setImportMessage("Sample leads loaded. Import a CSV to qualify your own list.");
   }
 
+  function exportJson() {
+    const blob = new Blob([leadsToJson(filtered)], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "eta-qualified-leads.json";
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
   function exportCsv() {
     const blob = new Blob([leadsToCsv(filtered)], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -130,6 +148,9 @@ export default function Home() {
               <button onClick={exportCsv} disabled={!filtered.length} className="rounded-full bg-white px-5 py-3 text-sm font-bold text-slate-950 shadow-soft transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50">
                 Export filtered CSV
               </button>
+              <button onClick={exportJson} disabled={!filtered.length} className="rounded-full bg-white/10 px-5 py-3 text-sm font-bold text-white ring-1 ring-white/20 transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-50">
+                Export JSON
+              </button>
               <input ref={fileInputRef} type="file" accept=".csv,text/csv" className="hidden" onChange={handleImport} />
             </div>
           </div>
@@ -140,7 +161,7 @@ export default function Home() {
             <Metric label="Average ETA score" value={`${metrics.avgScore}/100`} />
             <Metric label="High confidence" value={String(metrics.highConfidence)} />
           </div>
-          <p className="mt-4 text-sm text-slate-300">{importMessage} Duplicates flagged: {metrics.duplicates}.</p>
+          <p className="mt-4 text-sm text-slate-300">{importMessage} Duplicates flagged: {metrics.duplicates} ({summary.duplicateRate}%). Contactable: {summary.contactableRate}%. Tiers A {summary.tiers.A} · B {summary.tiers.B} · C {summary.tiers.C} · D {summary.tiers.D}.</p>
         </div>
       </section>
 
@@ -152,6 +173,14 @@ export default function Home() {
           <label className="mt-5 block text-sm font-semibold text-slate-700">Category</label>
           <select value={category} onChange={(event) => setCategory(event.target.value)} className="mt-2 w-full rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100">
             {categories.map((item) => <option key={item}>{item}</option>)}
+          </select>
+
+          <label className="mt-5 block text-sm font-semibold text-slate-700">Search</label>
+          <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Business, category, city…" className="mt-2 w-full rounded-2xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100" />
+
+          <label className="mt-5 block text-sm font-semibold text-slate-700">Priority tier</label>
+          <select value={tier} onChange={(event) => setTier(event.target.value)} className="mt-2 w-full rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100">
+            {["All", "A", "B", "C", "D"].map((item) => <option key={item}>{item}</option>)}
           </select>
 
           <label className="mt-5 block text-sm font-semibold text-slate-700">City / state</label>
@@ -175,6 +204,10 @@ export default function Home() {
             <input type="checkbox" checked={hasContact} onChange={(event) => setHasContact(event.target.checked)} className="h-4 w-4 accent-teal-700" />
             Has phone or email
           </label>
+          <label className="mt-3 flex items-center gap-3 rounded-2xl bg-slate-50 p-3 text-sm font-medium text-slate-700">
+            <input type="checkbox" checked={hideDuplicates} onChange={(event) => setHideDuplicates(event.target.checked)} className="h-4 w-4 accent-teal-700" />
+            Hide duplicates
+          </label>
 
           <label className="mt-5 block text-sm font-semibold text-slate-700">Sort by</label>
           <select value={sortMode} onChange={(event) => setSortMode(event.target.value as SortMode)} className="mt-2 w-full rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100">
@@ -182,6 +215,7 @@ export default function Home() {
             <option value="rating">Rating</option>
             <option value="reviews">Review count</option>
             <option value="name">Business name</option>
+            <option value="quality">Data quality</option>
           </select>
 
           <div className="mt-6 rounded-2xl bg-mint p-4 text-sm leading-6 text-teal-900">
@@ -215,12 +249,12 @@ export default function Home() {
                     <tr key={lead.id} onClick={() => setSelected(lead)} className="cursor-pointer transition hover:bg-teal-50/60">
                       <td className="px-5 py-4">
                         <div className="font-bold text-slate-900">{lead.businessName}</div>
-                        <div className="mt-1 text-slate-500">{lead.category} · {lead.city}, {lead.state}</div>
+                        <div className="mt-1 text-slate-500">{lead.category} · {lead.city}, {lead.state} · #{lead.rank} · {lead.sizeBand}</div>
                         <div className="mt-1 text-xs text-slate-400">{lead.source}</div>
                       </td>
                       <td className="px-5 py-4"><span className={`inline-flex rounded-full px-3 py-1 text-sm font-bold ring-1 ${scoreTone(lead.score)}`}>{lead.score} · {lead.tier}</span></td>
                       <td className="px-5 py-4"><span className={`inline-flex rounded-full px-3 py-1 text-xs font-bold ring-1 ${confidenceTone(lead.confidence)}`}>{lead.confidence}</span></td>
-                      <td className="px-5 py-4 text-slate-600">★ {lead.rating || "—"} · {lead.reviewCount} reviews<br />{lead.phone || "No phone"}{lead.website ? " · Website" : " · No website"}</td>
+                      <td className="px-5 py-4 text-slate-600">★ {lead.rating || "—"} · {lead.reviewCount} reviews<br />{lead.phone || "No phone"}{lead.website ? " · Website" : " · No website"}<br />{lead.outreachChannel} · Data quality {lead.dataQualityScore}/100</td>
                       <td className="px-5 py-4">
                         {lead.qualityFlags.length ? lead.qualityFlags.slice(0, 3).map((flag) => <span key={flag} className="mb-1 mr-1 inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">{flag}</span>) : <span className="text-emerald-700">Clean</span>}
                       </td>
@@ -277,6 +311,9 @@ function LeadDrawer({ lead, onClose }: { lead: QualifiedLead; onClose: () => voi
             <h3 className="font-bold">Outreach angle</h3>
             <p className="mt-2 rounded-2xl bg-teal-50 p-4 text-sm leading-6 text-teal-900">{lead.outreachAngle}</p>
             <p className="mt-2 text-sm font-semibold text-slate-700">Next action: {lead.nextAction}</p>
+            <p className="mt-1 text-sm text-slate-600">Rank #{lead.rank} ({lead.scorePercentile}th percentile) · {lead.sizeBand} · Best channel: {lead.outreachChannel} · Data quality {lead.dataQualityScore}/100</p>
+            <h4 className="mt-4 font-bold">Verification checklist</h4>
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-600">{lead.verificationChecklist.map((item) => <li key={item}>{item}</li>)}</ul>
           </section>
 
           <section>

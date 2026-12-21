@@ -29,3 +29,28 @@ test("export includes tier and next action", () => {
   assert.match(csv, /tier/); assert.match(csv, /nextAction/);
 });
 test("tier bands", () => { assert.equal(tierFor(80,false),"A"); assert.equal(tierFor(80,true),"D"); });
+
+import { summarizeLeads, leadsToJson, normalizeState, sizeBandFor } from "../lib/leads.ts";
+test("rank, percentile, quality, channel, checklist", () => {
+  const leads = qualifyLeads([base, { ...base, businessName:"Weak Retail", category:"Retail", rating:3.2, reviewCount:4, phone:"", email:"", website:"", address:"" }]);
+  assert.equal(leads[0].rank, 1); assert.equal(leads[0].scorePercentile, 100);
+  assert.equal(leads[1].rank, 2); assert.ok(leads[0].dataQualityScore > leads[1].dataQualityScore);
+  assert.equal(leads[0].outreachChannel, "Email"); assert.equal(leads[1].outreachChannel, "Verify first");
+  assert.ok(leads[1].verificationChecklist.length >= 3);
+});
+test("summary analytics", () => {
+  const s = summarizeLeads(qualifyLeads([base, base]));
+  assert.equal(s.total, 2); assert.equal(s.duplicates, 1); assert.equal(s.duplicateRate, 50);
+  assert.equal(s.tiers.A + s.tiers.D, 2); assert.equal(s.topCategories[0].name, "Plumbing");
+});
+test("tsv/semicolon import and state names", () => {
+  const tsv = parseLeadCsv("name\tcategory\tcity\tstate\trating\treviews\nAcme HVAC\tHVAC\tAustin\tTexas\t4.9\t200");
+  assert.equal(tsv[0].state, "TX"); assert.equal(normalizeState("New York"), "NY");
+  const semi = parseLeadCsv("name;category;city;state;rating;reviews\nBeta Plumbing;Plumbing;Boise;Idaho;4.7;90");
+  assert.equal(semi[0].businessName, "Beta Plumbing"); assert.equal(semi[0].state, "ID");
+});
+test("json export and size bands", () => {
+  const parsed = JSON.parse(leadsToJson(qualifyLeads([base])));
+  assert.equal(parsed.summary.total, 1); assert.equal(parsed.leads[0].tier, "A");
+  assert.equal(sizeBandFor(0), "Unknown"); assert.equal(sizeBandFor(500), "Large");
+});

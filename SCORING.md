@@ -79,3 +79,11 @@ Category aliases (HVAC Contractor, plumber, exterminator, …) canonicalize
 before scoring. A phone that is not 10 digits earns partial contact points
 and a "Phone may be invalid" flag; a rating above 5 is flagged for source
 verification.
+
+## v0.3 derived fields
+
+- **Rank / percentile:** leads ranked by score (ties: reviews, then name); percentile 100 = top of batch.
+- **Data-quality score (0–100):** share of 10 checks passed (name, category, city+state, valid phone, valid email, website, address, sane rating, ≥30 reviews, source), minus 20 for duplicates. Independent of ETA fit — a great business can have poor data.
+- **Outreach channel:** Email if valid email, else Phone if 10-digit phone, else Website research, else Verify first (duplicates always Verify first).
+- **Size band:** Unknown 0 reviews, Micro <30, Small 30–149, Established 150–450, Large >450.
+- **Verification checklist:** concrete checks generated from the lead's own flags; always ends with verifying independent ownership.

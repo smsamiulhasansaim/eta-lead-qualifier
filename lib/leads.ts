@@ -31,6 +31,12 @@ export type QualifiedLead = RawLead & {
   outreachAngle: string;
   tier: "A" | "B" | "C" | "D";
   nextAction: string;
+  rank: number;
+  scorePercentile: number;
+  dataQualityScore: number;
+  outreachChannel: "Email" | "Phone" | "Website research" | "Verify first";
+  sizeBand: "Unknown" | "Micro" | "Small" | "Established" | "Large";
+  verificationChecklist: string[];
   normalizedDomain: string;
   normalizedPhone: string;
 };
@@ -231,6 +237,76 @@ function nextActionFor(tier: QualifiedLead["tier"], flags: string[]) {
   return "Hold — verify basic fit or deduplicate first.";
 }
 
+export function sizeBandFor(reviewCount: number): QualifiedLead["sizeBand"] {
+  if (!reviewCount) return "Unknown";
+  if (reviewCount < 30) return "Micro";
+  if (reviewCount < 150) return "Small";
+  if (reviewCount <= 450) return "Established";
+  return "Large";
+}
+
+export function dataQualityFor(lead: RawLead, flags: string[]) {
+  const checks = [
+    Boolean(lead.businessName), Boolean(lead.category), Boolean(lead.city && lead.state),
+    normalizePhone(lead.phone).length === 10, isValidEmail(lead.email), Boolean(lead.website),
+    Boolean(lead.address), lead.rating > 0 && lead.rating <= 5, lead.reviewCount >= 30, Boolean(lead.source)
+  ];
+  const base = Math.round((checks.filter(Boolean).length / checks.length) * 100);
+  return clamp(base - (flags.includes("Possible duplicate") ? 20 : 0), 0, 100);
+}
+
+export function outreachChannelFor(lead: RawLead, duplicate: boolean): QualifiedLead["outreachChannel"] {
+  if (duplicate) return "Verify first";
+  if (isValidEmail(lead.email)) return "Email";
+  if (normalizePhone(lead.phone).length === 10) return "Phone";
+  if (lead.website) return "Website research";
+  return "Verify first";
+}
+
+export function verificationChecklistFor(lead: RawLead, flags: string[], duplicate: boolean) {
+  const items: string[] = [];
+  if (duplicate) items.push("Confirm which duplicate listing is the real business");
+  if (!isValidEmail(lead.email)) items.push("Find or verify an owner email");
+  if (normalizePhone(lead.phone).length !== 10) items.push("Verify a callable phone number");
+  if (!lead.website) items.push("Check for a website / Google profile");
+  if (lead.reviewCount < 30) items.push("Confirm the business is active and established");
+  if (!lead.address || !lead.city || !lead.state) items.push("Complete address and territory");
+  items.push("Verify independent ownership before outreach");
+  return [...new Set(items)];
+}
+
+export type LeadSummary = {
+  total: number; averageScore: number; duplicates: number; duplicateRate: number;
+  contactable: number; contactableRate: number; clean: number;
+  tiers: Record<QualifiedLead["tier"], number>;
+  confidence: Record<QualifiedLead["confidence"], number>;
+  topCategories: { name: string; count: number }[];
+  topLocations: { name: string; count: number }[];
+};
+
+export function summarizeLeads(leads: QualifiedLead[]): LeadSummary {
+  const countBy = (values: string[]) => [...values.filter(Boolean).reduce((m, v) => m.set(v, (m.get(v) ?? 0) + 1), new Map<string, number>())]
+    .map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)).slice(0, 5);
+  const tiers = { A: 0, B: 0, C: 0, D: 0 } as LeadSummary["tiers"];
+  const confidence = { High: 0, Medium: 0, Low: 0 } as LeadSummary["confidence"];
+  leads.forEach((l) => { tiers[l.tier] += 1; confidence[l.confidence] += 1; });
+  const duplicates = leads.filter((l) => l.duplicateOf).length;
+  const contactable = leads.filter((l) => l.outreachChannel === "Email" || l.outreachChannel === "Phone").length;
+  const pct = (n: number) => leads.length ? Math.round((n / leads.length) * 100) : 0;
+  return {
+    total: leads.length,
+    averageScore: leads.length ? Math.round(leads.reduce((sum, l) => sum + l.score, 0) / leads.length) : 0,
+    duplicates, duplicateRate: pct(duplicates), contactable, contactableRate: pct(contactable),
+    clean: leads.filter((l) => !l.qualityFlags.length).length, tiers, confidence,
+    topCategories: countBy(leads.map((l) => canonicalCategory(l.category))),
+    topLocations: countBy(leads.map((l) => [l.city, l.state].filter(Boolean).join(", ")))
+  };
+}
+
+export function leadsToJson(leads: QualifiedLead[]) {
+  return JSON.stringify({ generatedAt: new Date().toISOString(), summary: summarizeLeads(leads), leads }, null, 2);
+}
+
 export function qualifyLeads(rawLeads: RawLead[]): QualifiedLead[] {
   const seenPhone = new Map<string, string>();
   const seenDomain = new Map<string, string>();
@@ -238,7 +314,7 @@ export function qualifyLeads(rawLeads: RawLead[]): QualifiedLead[] {
   const seenEmail = new Map<string, string>();
   const seenNames: { id: string; tokens: Set<string>; city: string }[] = [];
 
-  return rawLeads.map((raw, index) => {
+  const qualified = rawLeads.map((raw, index) => {
     const id = raw.id || `lead-${index + 1}`;
     const normalizedPhone = normalizePhone(raw.phone);
     const normalizedDomain = normalizeDomain(raw.website);
@@ -295,13 +371,32 @@ export function qualifyLeads(rawLeads: RawLead[]): QualifiedLead[] {
       outreachAngle: outreachAngleFor(raw, score, qualityFlags, Boolean(duplicateOf)),
       tier: tierFor(score, Boolean(duplicateOf)),
       nextAction: nextActionFor(tierFor(score, Boolean(duplicateOf)), qualityFlags),
+      rank: 0,
+      scorePercentile: 0,
+      dataQualityScore: dataQualityFor(raw, qualityFlags),
+      outreachChannel: outreachChannelFor(raw, Boolean(duplicateOf)),
+      sizeBand: sizeBandFor(raw.reviewCount),
+      verificationChecklist: verificationChecklistFor(raw, qualityFlags, Boolean(duplicateOf)),
       normalizedDomain,
       normalizedPhone
     };
   });
+  const ranked = [...qualified].sort((a, b) => b.score - a.score || b.reviewCount - a.reviewCount || a.businessName.localeCompare(b.businessName));
+  ranked.forEach((lead, i) => {
+    lead.rank = i + 1;
+    lead.scorePercentile = qualified.length <= 1 ? 100 : Math.round(((qualified.length - 1 - i) / (qualified.length - 1)) * 100);
+  });
+  return qualified;
+}
+
+function detectDelimiter(text: string) {
+  const first = text.split(/\r?\n/).find((line) => line.trim()) ?? "";
+  const counts = [",", ";", "\t", "|"].map((d) => [d, first.split(d).length - 1] as const);
+  return counts.sort((a, b) => b[1] - a[1])[0][1] > 0 ? counts.sort((a, b) => b[1] - a[1])[0][0] : ",";
 }
 
 function parseCsvRows(text: string): string[][] {
+  const delimiter = detectDelimiter(text);
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = "";
@@ -316,7 +411,7 @@ function parseCsvRows(text: string): string[][] {
       i += 1;
     } else if (char === '"') {
       inQuotes = !inQuotes;
-    } else if (char === "," && !inQuotes) {
+    } else if (char === delimiter && !inQuotes) {
       row.push(cell.trim());
       cell = "";
     } else if ((char === "\n" || char === "\r") && !inQuotes) {
@@ -333,6 +428,12 @@ function parseCsvRows(text: string): string[][] {
   row.push(cell.trim());
   if (row.some(Boolean)) rows.push(row);
   return rows;
+}
+
+const stateNames: Record<string, string> = { alabama:"AL",alaska:"AK",arizona:"AZ",arkansas:"AR",california:"CA",colorado:"CO",connecticut:"CT",delaware:"DE",florida:"FL",georgia:"GA",hawaii:"HI",idaho:"ID",illinois:"IL",indiana:"IN",iowa:"IA",kansas:"KS",kentucky:"KY",louisiana:"LA",maine:"ME",maryland:"MD",massachusetts:"MA",michigan:"MI",minnesota:"MN",mississippi:"MS",missouri:"MO",montana:"MT",nebraska:"NE",nevada:"NV","new hampshire":"NH","new jersey":"NJ","new mexico":"NM","new york":"NY","north carolina":"NC","north dakota":"ND",ohio:"OH",oklahoma:"OK",oregon:"OR",pennsylvania:"PA","rhode island":"RI","south carolina":"SC","south dakota":"SD",tennessee:"TN",texas:"TX",utah:"UT",vermont:"VT",virginia:"VA",washington:"WA","west virginia":"WV",wisconsin:"WI",wyoming:"WY","district of columbia":"DC" };
+export function normalizeState(value: string) {
+  const v = value.trim();
+  return stateNames[v.toLowerCase()] ?? v.toUpperCase();
 }
 
 function pick(record: Record<string, string>, keys: string[]) {
@@ -362,14 +463,14 @@ export function parseLeadCsv(text: string): RawLead[] {
       id: `import-${index + 1}`,
       businessName: pick(record, ["businessname", "name", "company", "business"]),
       category: pick(record, ["category", "industry", "type"]),
-      city: pick(record, ["city"]),
-      state: pick(record, ["state"]),
+      city: pick(record, ["city", "town", "locality"]),
+      state: normalizeState(pick(record, ["state", "province", "region"])),
       rating: parseNumber(pick(record, ["rating", "stars"])),
       reviewCount: Math.round(parseNumber(pick(record, ["reviewcount", "reviews", "review"]))),
-      phone: pick(record, ["phone", "phonenumber", "telephone"]),
-      email: pick(record, ["email"]),
+      phone: pick(record, ["phone", "phonenumber", "telephone", "mobile", "contactnumber"]),
+      email: pick(record, ["email", "emailaddress", "contactemail"]),
       website: pick(record, ["website", "url", "domain"]),
-      address: pick(record, ["address"]),
+      address: pick(record, ["address", "streetaddress", "fulladdress"]),
       source: pick(record, ["source"]) || "CSV import"
     };
   }).filter((lead) => lead.businessName);
@@ -394,11 +495,17 @@ export function leadsToCsv(leads: QualifiedLead[]) {
     "address",
     "source",
     "etaFitScore",
+    "rank",
+    "scorePercentile",
+    "dataQualityScore",
+    "outreachChannel",
+    "sizeBand",
     "tier",
     "nextAction",
     "confidence",
     "qualityFlags",
     "duplicateOf",
+    "verificationChecklist",
     "outreachAngle"
   ];
 
@@ -415,11 +522,17 @@ export function leadsToCsv(leads: QualifiedLead[]) {
     lead.address,
     lead.source,
     lead.score,
+    lead.rank,
+    lead.scorePercentile,
+    lead.dataQualityScore,
+    lead.outreachChannel,
+    lead.sizeBand,
     lead.tier,
     lead.nextAction,
     lead.confidence,
     lead.qualityFlags.join("; "),
     lead.duplicateOf || "",
+    lead.verificationChecklist.join("; "),
     lead.outreachAngle
   ].map(escapeCsv).join(","));
 

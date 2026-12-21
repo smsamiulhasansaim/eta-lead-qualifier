@@ -14,7 +14,7 @@ The project was built for the Caprae Capital Full Stack Developer handbook chall
 2. Filter by category, city/state, minimum ETA score, minimum rating, website presence, and phone/email availability.
 3. Click a lead to open the detail drawer.
 4. Review the 0–100 ETA fit score, score breakdown, confidence label, verification flags, duplicate reason, and outreach angle.
-5. Export the filtered list as a CRM-ready CSV.
+5. Export the filtered list as a CRM-ready CSV or JSON (with summary analytics).
 
 ## Features
 
@@ -32,6 +32,9 @@ The project was built for the Caprae Capital Full Stack Developer handbook chall
 - Filters for category, city/state, minimum score, minimum rating, website presence, and phone/email availability.
 - Lead detail drawer with contact/source data, score evidence, flags, and a rule-based outreach angle.
 - CSV export for the currently filtered lead list.
+- **v0.3:** batch rank + score percentile, separate 0–100 data-quality score, best outreach channel (Email/Phone/Website research/Verify first), size band from review volume, and a per-lead verification checklist.
+- **v0.3:** summary analytics (tier/confidence counts, duplicate & contactable rates, top categories/locations), search + tier filter + hide-duplicates, JSON export with summary, and TSV/semicolon/pipe-delimited import with full state names (`Texas` → `TX`).
+- **v0.3 CLI:** qualify a file without the UI — `npm run qualify -- leads.csv --tier A` (add `--json` or `--min-score 70`); summary JSON goes to stderr, ranked CSV/JSON to stdout.
 
 ## Setup
 
