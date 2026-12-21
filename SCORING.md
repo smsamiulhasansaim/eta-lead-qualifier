@@ -65,3 +65,17 @@ website, 40–450 reviews, all six core fields, and a clear city/state:
 - Local clarity: 8 (city and state present)
 
 Total: **88**, High confidence (≥ 72, no flags).
+
+## Priority tiers
+
+| Tier | Rule | Next action |
+| --- | --- | --- |
+| A | Score ≥ 75, not a duplicate | Outreach this week |
+| B | Score 60–74 | Verify flags, then outreach |
+| C | Score 45–59 | Research owner/operator first |
+| D | Score < 45 or any duplicate | Hold / deduplicate |
+
+Category aliases (HVAC Contractor, plumber, exterminator, …) canonicalize
+before scoring. A phone that is not 10 digits earns partial contact points
+and a "Phone may be invalid" flag; a rating above 5 is flagged for source
+verification.

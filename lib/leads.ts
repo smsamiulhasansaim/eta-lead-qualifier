@@ -29,6 +29,8 @@ export type QualifiedLead = RawLead & {
   duplicateOf?: string;
   duplicateReason?: string;
   outreachAngle: string;
+  tier: "A" | "B" | "C" | "D";
+  nextAction: string;
   normalizedDomain: string;
   normalizedPhone: string;
 };
@@ -45,8 +47,38 @@ const categoryFit: Record<string, number> = {
   "Laundromat": 10,
   "Home Cleaning": 10,
   "Restaurant": 5,
-  "Retail": 4
+  "Retail": 4,
+  "Electrical": 14,
+  "Garage Door": 13,
+  "Tree Service": 12,
+  "Cleaning": 10,
+  "Veterinary": 11,
+  "Physical Therapy": 11,
+  "Funeral Home": 12,
+  "Self Storage": 10,
+  "Car Wash": 9
 };
+
+const categoryAliases: Record<string, string> = {
+  "hvac contractor": "HVAC", "heating and cooling": "HVAC", "air conditioning": "HVAC",
+  "plumber": "Plumbing", "plumbing contractor": "Plumbing",
+  "pest control service": "Pest Control", "exterminator": "Pest Control",
+  "landscaper": "Landscaping", "lawn care": "Landscaping",
+  "roofing contractor": "Roofing", "roofer": "Roofing",
+  "auto repair shop": "Auto Repair", "mechanic": "Auto Repair",
+  "dentist": "Dental Clinic", "dental": "Dental Clinic",
+  "accountant": "Accounting", "cpa": "Accounting",
+  "electrician": "Electrical", "electrical contractor": "Electrical",
+  "house cleaning": "Home Cleaning", "cleaning service": "Cleaning",
+  "vet": "Veterinary", "veterinarian": "Veterinary"
+};
+
+export function canonicalCategory(category: string) {
+  const key = category.trim().toLowerCase().replace(/[^a-z]+/g, " ").trim();
+  if (categoryAliases[key]) return categoryAliases[key];
+  const match = Object.keys(categoryFit).find((name) => name.toLowerCase() === key);
+  return match ?? category.trim();
+}
 
 const chainKeywords = ["national", "franchise", "group inc", "holdings", "corporate", "chain"];
 
@@ -94,6 +126,7 @@ function scoreLead(lead: RawLead): { score: number; parts: ScorePart[]; flags: s
     reason: lead.rating >= 4.5 ? "Strong public rating suggests durable customer demand." : lead.rating >= 4 ? "Solid rating, but not a standout reputation signal." : "Rating is weak or missing, so demand quality needs checking."
   });
   if (!lead.rating) flags.push("Missing rating");
+  if (lead.rating > 5) flags.push("Rating above 5 — verify source");
 
   const reviewPoints = lead.reviewCount >= 300 ? 14 : lead.reviewCount >= 150 ? 12 : lead.reviewCount >= 75 ? 9 : lead.reviewCount >= 30 ? 6 : lead.reviewCount > 0 ? 3 : 0;
   parts.push({
@@ -104,7 +137,7 @@ function scoreLead(lead: RawLead): { score: number; parts: ScorePart[]; flags: s
   });
   if (lead.reviewCount < 30) flags.push("Low review count");
 
-  const fitPoints = categoryFit[lead.category] ?? 7;
+  const fitPoints = categoryFit[canonicalCategory(lead.category)] ?? 7;
   parts.push({
     label: "ETA category fit",
     points: fitPoints,
@@ -112,7 +145,9 @@ function scoreLead(lead: RawLead): { score: number; parts: ScorePart[]; flags: s
     reason: fitPoints >= 12 ? "Fragmented local service category with repeat-demand characteristics." : fitPoints >= 9 ? "Plausible acquisition category, but fit depends on owner/operator structure." : "Category is less aligned with typical ETA search criteria."
   });
 
-  const contactPoints = (lead.phone ? 7 : 0) + (isValidEmail(lead.email) ? 5 : 0);
+  const phoneDigits = normalizePhone(lead.phone);
+  const phoneValid = phoneDigits.length === 10;
+  const contactPoints = (phoneValid ? 7 : lead.phone ? 3 : 0) + (isValidEmail(lead.email) ? 5 : 0);
   parts.push({
     label: "Contactability",
     points: contactPoints,
@@ -120,6 +155,7 @@ function scoreLead(lead: RawLead): { score: number; parts: ScorePart[]; flags: s
     reason: contactPoints >= 12 ? "Phone and email are available for direct outreach." : contactPoints > 0 ? "At least one direct contact path is available." : "No reliable direct contact path was provided."
   });
   if (!lead.phone) flags.push("Missing phone");
+  else if (!phoneValid) flags.push("Phone may be invalid");
   if (!lead.email) flags.push("Missing email");
   if (lead.email && !isValidEmail(lead.email)) flags.push("Invalid email format");
 
@@ -180,10 +216,27 @@ function outreachAngleFor(lead: RawLead, score: number, flags: string[], duplica
   return "Lower priority: verify basic fit first before spending outreach time.";
 }
 
+export function tierFor(score: number, duplicate: boolean): QualifiedLead["tier"] {
+  if (duplicate) return "D";
+  if (score >= 75) return "A";
+  if (score >= 60) return "B";
+  if (score >= 45) return "C";
+  return "D";
+}
+
+function nextActionFor(tier: QualifiedLead["tier"], flags: string[]) {
+  if (tier === "A") return "Outreach this week — owner-focused first touch.";
+  if (tier === "B") return flags.length ? `Verify first (${flags[0].toLowerCase()}), then outreach.` : "Queue for outreach after Tier A.";
+  if (tier === "C") return "Research owner/operator structure before outreach.";
+  return "Hold — verify basic fit or deduplicate first.";
+}
+
 export function qualifyLeads(rawLeads: RawLead[]): QualifiedLead[] {
   const seenPhone = new Map<string, string>();
   const seenDomain = new Map<string, string>();
   const seenNameCity = new Map<string, string>();
+  const seenEmail = new Map<string, string>();
+  const seenNames: { id: string; tokens: Set<string>; city: string }[] = [];
 
   return rawLeads.map((raw, index) => {
     const id = raw.id || `lead-${index + 1}`;
@@ -200,9 +253,27 @@ export function qualifyLeads(rawLeads: RawLead[]): QualifiedLead[] {
     } else if (normalizedDomain && seenDomain.has(normalizedDomain)) {
       duplicateOf = seenDomain.get(normalizedDomain);
       duplicateReason = "Same website domain as an earlier lead.";
+    } else if (raw.email && isValidEmail(raw.email) && seenEmail.has(raw.email.trim().toLowerCase())) {
+      duplicateOf = seenEmail.get(raw.email.trim().toLowerCase());
+      duplicateReason = "Same email address as an earlier lead.";
     } else if (nameCityKey && seenNameCity.has(nameCityKey)) {
       duplicateOf = seenNameCity.get(nameCityKey);
       duplicateReason = "Similar business name in the same city as an earlier lead.";
+    } else {
+      const tokens = new Set(normalizeName(raw.businessName).split(" ").filter(Boolean));
+      const fuzzy = seenNames.find((seen) => {
+        if (seen.city !== raw.city.toLowerCase().trim() || !tokens.size || !seen.tokens.size) return false;
+        const shared = [...tokens].filter((t) => seen.tokens.has(t)).length;
+        return shared / Math.max(tokens.size, seen.tokens.size) >= 0.8;
+      });
+      if (fuzzy) {
+        duplicateOf = fuzzy.id;
+        duplicateReason = "Very similar business name in the same city as an earlier lead.";
+      }
+      seenNames.push({ id, tokens, city: raw.city.toLowerCase().trim() });
+    }
+    if (raw.email && isValidEmail(raw.email) && !seenEmail.has(raw.email.trim().toLowerCase())) {
+      seenEmail.set(raw.email.trim().toLowerCase(), id);
     }
 
     if (normalizedPhone && !seenPhone.has(normalizedPhone)) seenPhone.set(normalizedPhone, id);
@@ -222,6 +293,8 @@ export function qualifyLeads(rawLeads: RawLead[]): QualifiedLead[] {
       duplicateOf,
       duplicateReason,
       outreachAngle: outreachAngleFor(raw, score, qualityFlags, Boolean(duplicateOf)),
+      tier: tierFor(score, Boolean(duplicateOf)),
+      nextAction: nextActionFor(tierFor(score, Boolean(duplicateOf)), qualityFlags),
       normalizedDomain,
       normalizedPhone
     };
@@ -269,6 +342,11 @@ function pick(record: Record<string, string>, keys: string[]) {
   return "";
 }
 
+function parseNumber(value: string) {
+  const match = value.replace(/,/g, "").match(/-?\d+(\.\d+)?/);
+  return match ? Number(match[0]) : 0;
+}
+
 export function parseLeadCsv(text: string): RawLead[] {
   const rows = parseCsvRows(text);
   if (rows.length < 2) return [];
@@ -286,8 +364,8 @@ export function parseLeadCsv(text: string): RawLead[] {
       category: pick(record, ["category", "industry", "type"]),
       city: pick(record, ["city"]),
       state: pick(record, ["state"]),
-      rating: Number(pick(record, ["rating", "stars"])) || 0,
-      reviewCount: Number(pick(record, ["reviewcount", "reviews", "review"])) || 0,
+      rating: parseNumber(pick(record, ["rating", "stars"])),
+      reviewCount: Math.round(parseNumber(pick(record, ["reviewcount", "reviews", "review"]))),
       phone: pick(record, ["phone", "phonenumber", "telephone"]),
       email: pick(record, ["email"]),
       website: pick(record, ["website", "url", "domain"]),
@@ -316,6 +394,8 @@ export function leadsToCsv(leads: QualifiedLead[]) {
     "address",
     "source",
     "etaFitScore",
+    "tier",
+    "nextAction",
     "confidence",
     "qualityFlags",
     "duplicateOf",
@@ -335,6 +415,8 @@ export function leadsToCsv(leads: QualifiedLead[]) {
     lead.address,
     lead.source,
     lead.score,
+    lead.tier,
+    lead.nextAction,
     lead.confidence,
     lead.qualityFlags.join("; "),
     lead.duplicateOf || "",

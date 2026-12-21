@@ -218,7 +218,7 @@ export default function Home() {
                         <div className="mt-1 text-slate-500">{lead.category} · {lead.city}, {lead.state}</div>
                         <div className="mt-1 text-xs text-slate-400">{lead.source}</div>
                       </td>
-                      <td className="px-5 py-4"><span className={`inline-flex rounded-full px-3 py-1 text-sm font-bold ring-1 ${scoreTone(lead.score)}`}>{lead.score}</span></td>
+                      <td className="px-5 py-4"><span className={`inline-flex rounded-full px-3 py-1 text-sm font-bold ring-1 ${scoreTone(lead.score)}`}>{lead.score} · {lead.tier}</span></td>
                       <td className="px-5 py-4"><span className={`inline-flex rounded-full px-3 py-1 text-xs font-bold ring-1 ${confidenceTone(lead.confidence)}`}>{lead.confidence}</span></td>
                       <td className="px-5 py-4 text-slate-600">★ {lead.rating || "—"} · {lead.reviewCount} reviews<br />{lead.phone || "No phone"}{lead.website ? " · Website" : " · No website"}</td>
                       <td className="px-5 py-4">
@@ -266,7 +266,7 @@ function LeadDrawer({ lead, onClose }: { lead: QualifiedLead; onClose: () => voi
             <button onClick={onClose} className="rounded-full bg-slate-100 px-3 py-2 text-sm font-bold text-slate-700 hover:bg-slate-200">Close</button>
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
-            <span className={`rounded-full px-3 py-1 text-sm font-bold ring-1 ${scoreTone(lead.score)}`}>ETA score {lead.score}/100</span>
+            <span className={`rounded-full px-3 py-1 text-sm font-bold ring-1 ${scoreTone(lead.score)}`}>ETA score {lead.score}/100 · Tier {lead.tier}</span>
             <span className={`rounded-full px-3 py-1 text-sm font-bold ring-1 ${confidenceTone(lead.confidence)}`}>{lead.confidence} confidence</span>
             {lead.duplicateOf ? <span className="rounded-full bg-rose-100 px-3 py-1 text-sm font-bold text-rose-800 ring-1 ring-rose-200">Possible duplicate</span> : null}
           </div>
@@ -276,6 +276,7 @@ function LeadDrawer({ lead, onClose }: { lead: QualifiedLead; onClose: () => voi
           <section>
             <h3 className="font-bold">Outreach angle</h3>
             <p className="mt-2 rounded-2xl bg-teal-50 p-4 text-sm leading-6 text-teal-900">{lead.outreachAngle}</p>
+            <p className="mt-2 text-sm font-semibold text-slate-700">Next action: {lead.nextAction}</p>
           </section>
 
           <section>

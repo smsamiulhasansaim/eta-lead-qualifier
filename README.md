@@ -25,6 +25,10 @@ The project was built for the Caprae Capital Full Stack Developer handbook chall
 - Deduplication detection using normalized phone number, website domain, and similar business name plus city.
 - Data-quality and verification flags for missing phone/email/website, invalid email format, low review count, incomplete address, missing location, and possible duplicates.
 - Confidence labels: High, Medium, Low.
+- Priority tiers A–D with a concrete next action per lead (duplicates are always Tier D).
+- Category aliases (e.g. "HVAC Contractor", "plumber") and extra ETA categories (Electrical, Garage Door, Veterinary, and more).
+- Messy CSV numbers parse cleanly (`4.8 stars`, `1,234` reviews); invalid phones and ratings above 5 are flagged.
+- Duplicate detection also covers shared email and fuzzy business-name matches in the same city.
 - Filters for category, city/state, minimum score, minimum rating, website presence, and phone/email availability.
 - Lead detail drawer with contact/source data, score evidence, flags, and a rule-based outreach angle.
 - CSV export for the currently filtered lead list.
@@ -59,6 +63,12 @@ Build for production:
 ```bash
 npm run build
 npm run start
+```
+
+Run tests:
+
+```bash
+npm test
 ```
 
 ## CSV format
@@ -116,7 +126,7 @@ The app is designed for Vercel serverless hosting:
 3. Use the default Next.js build command: `npm run build`.
 4. Add a PostgreSQL database later if persistence is enabled, then run Prisma migrations during deployment.
 
-Live demo: https://eta-lead-qualifier.vercel.app (Vercel production deployment).
+No external deployment has been performed for this submission package yet.
 
 ## Evaluation mapping
 
